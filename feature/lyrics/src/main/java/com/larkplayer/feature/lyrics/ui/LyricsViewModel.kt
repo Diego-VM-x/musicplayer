@@ -39,8 +39,10 @@ class LyricsViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                val byId = if (songId > 0) repository.loadForSongId(songId) else Lyrics(0)
-                if (byId.hasText) byId else repository.loadForTitle(title, artist, path)
+                runCatching {
+                    val byId = if (songId > 0) repository.loadForSongId(songId) else Lyrics(0)
+                    if (byId.hasText) byId else repository.loadForTitle(title, artist, path)
+                }.getOrElse { Lyrics(0) }
             }
             _lyrics.value = result
             _autoSynced.value = result.autoSynced
@@ -62,7 +64,7 @@ class LyricsViewModel @Inject constructor(
         viewModelScope.launch {
             _notice.value = "Buscando letras en internet…"
             val result = withContext(Dispatchers.IO) {
-                repository.searchOnline(title, artist, durationMs, songId)
+                runCatching { repository.searchOnline(title, artist, durationMs, songId) }.getOrNull()
             }
             if (result != null && result.hasText) {
                 _lyrics.value = result

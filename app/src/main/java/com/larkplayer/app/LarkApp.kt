@@ -1,6 +1,11 @@
 package com.larkplayer.app
 
 import android.app.Application
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
@@ -43,6 +48,15 @@ class LarkApp : Application() {
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.25).build() }
         .build()
 
+    /**
+     * Installed before [onCreate] (and therefore before Hilt builds the graph)
+     * so even a startup crash while injecting dependencies is recorded.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        installCrashLogger()
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.DEBUG) Timber.plant(Timber.DebugTree())
@@ -53,7 +67,6 @@ class LarkApp : Application() {
         // Nothing here touches disk, network or the worker database. The first
         // Compose frame is the only thing that runs on the main thread.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            installCrashLogger()
             // WorkManager's manifest initializer was removed: start it after the
             // UI is already visible so its DB/openHelper work is not on the
             // cold-start path.
@@ -74,27 +87,50 @@ class LarkApp : Application() {
         }
     }
 
-    /**
-     * Writes the last uncaught exception to app-specific external storage so a
-     * crash can be diagnosed without a USB/adb connection:
-     * `Android/data/<package>/files/logs/crash.txt`.
-     */
+    /** Chain a handler that persists the crash before the process dies. */
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
-                val dir = File(getExternalFilesDir(null), "logs").apply { mkdirs() }
-                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-                File(dir, "crash.txt").writeText(
-                    buildString {
-                        appendLine("LarkClean crash — $stamp")
-                        appendLine("Thread: ${thread.name}")
-                        appendLine(Log.getStackTraceString(throwable))
-                        appendLine()
-                    }
-                )
-            }
+            runCatching { writeCrashReport(thread, throwable) }
             previous?.uncaughtException(thread, throwable)
+        }
+    }
+
+    /**
+     * Writes the crash in two places: app-specific external storage (pullable
+     * over USB) and the public Downloads folder through MediaStore, which is
+     * the only one a file manager can open on Android 11+.
+     */
+    private fun writeCrashReport(thread: Thread, throwable: Throwable) {
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val text = buildString {
+            appendLine("LarkClean crash — $stamp")
+            appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Thread: ${thread.name}")
+            appendLine(Log.getStackTraceString(throwable))
+            appendLine()
+        }
+        runCatching {
+            val dir = File(getExternalFilesDir(null), "logs").apply { mkdirs() }
+            File(dir, "crash.txt").writeText(text)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, "LarkClean-crash.txt")
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: return@runCatching
+                resolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
         }
     }
 }

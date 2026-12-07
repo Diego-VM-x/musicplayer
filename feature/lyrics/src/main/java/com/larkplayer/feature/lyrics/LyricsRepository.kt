@@ -145,7 +145,11 @@ class LyricsRepository @Inject constructor(
         // in Dispatchers.IO and the result is cached so it is not reprocessed.
         var autoSynced = false
         val finalParsed = if (!parsed.isSynced && song.path.isNotBlank() && song.duration > 0) {
-            LyricsAutoSync.align(song.path, parsed.lines, song.duration)?.let { aligned ->
+            // A decoder failure (corrupt file, unsupported codec, low memory)
+            // must leave the plain lyrics intact instead of crashing the app.
+            runCatching {
+                LyricsAutoSync.align(song.path, parsed.lines, song.duration)
+            }.getOrNull()?.let { aligned ->
                 autoSynced = true
                 val generatedLrc = LyricsAutoSync.toLrc(aligned)
                 // Persist the generated synced lyrics so we don't reprocess on
