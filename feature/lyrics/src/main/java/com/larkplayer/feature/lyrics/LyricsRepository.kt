@@ -120,23 +120,92 @@ class LyricsRepository @Inject constructor(
 
         // Local .lrc/tags first. When they are missing or untimed, ask LRCLIB
         // (free, no API key). Network failures are silent: local lyrics still work.
+        // Only replace a local lyric when the remote is clearly better — this
+        // prevents swallowing a correct plain lyric with a wrong-language synced
+        // one (e.g. Chinese instead of the original song).
         if (chosen == null || LyricsTextUtils.timedScore(chosen) == 0) {
-            val remote = LrclibClient.fetch(song.artist, song.title, song.duration)
+            val remote = fetchLyricsWithFallbacks(song.artist, song.title, song.duration)
                 ?.let { LyricsTextUtils.clean(it) }
                 ?.takeIf { it.isNotBlank() }
-            if (remote != null &&
-                (chosen == null || LyricsTextUtils.timedScore(remote) > LyricsTextUtils.timedScore(chosen))
-            ) {
-                chosen = remote
-                fromInternet = true
+            if (remote != null) {
+                val remoteScore = LyricsTextUtils.timedScore(remote)
+                val localScore = if (chosen == null) -1 else LyricsTextUtils.timedScore(chosen)
+                if (chosen == null || (remoteScore == 2 && localScore < 2)) {
+                    chosen = remote
+                    fromInternet = true
+                }
             }
         }
         val text = chosen ?: return Lyrics(song.id)
 
         val parsed = LrcParser.parse(song.id, text)
-        if ((useFresh || fromInternet) && song.id > 0 && text != cached) {
+
+        // Auto-sync plain (untimed) lyrics using audio energy analysis so the
+        // karaoke highlight follows the song even without an LRC file. Runs once
+        // in Dispatchers.IO and the result is cached so it is not reprocessed.
+        var autoSynced = false
+        val finalParsed = if (!parsed.isSynced && song.path.isNotBlank() && song.duration > 0) {
+            LyricsAutoSync.align(song.path, parsed.lines, song.duration)?.let { aligned ->
+                autoSynced = true
+                val generatedLrc = LyricsAutoSync.toLrc(aligned)
+                // Persist the generated synced lyrics so we don't reprocess on
+                // every load, and skip caching the plain source below.
+                if (song.id > 0) runCatching { songDao.updateLyrics(song.id, generatedLrc) }
+                Lyrics(
+                    songId = song.id,
+                    lines = aligned,
+                    plainText = generatedLrc,
+                    offsetMs = parsed.offsetMs,
+                    hasWordTimestamps = parsed.hasWordTimestamps,
+                    autoSynced = true,
+                )
+            } ?: parsed
+        } else parsed
+
+        if ((useFresh || fromInternet) && song.id > 0 && text != cached && !autoSynced) {
             runCatching { songDao.updateLyrics(song.id, text) }
         }
-        return parsed
+        return finalParsed
+    }
+
+    /**
+     * Looks up lyrics on LRCLIB trying several query shapes so a song is not
+     * missed just because the artist tag differs or is missing.
+     */
+    private suspend fun fetchLyricsWithFallbacks(
+        artist: String,
+        title: String,
+        durationMs: Long,
+    ): String? {
+        // 1. artist + title (best match)
+        val result = LrclibClient.fetch(artist, title, durationMs)
+        if (result != null) return result
+
+        // 2. title only (artist tag may be wrong or missing)
+        if (title.isNotBlank()) {
+            val result2 = LrclibClient.fetch("", title, durationMs)
+            if (result2 != null) return result2
+        }
+
+        // 3. cleaned title (strips feat / remaster / version) + artist
+        val cleaned = cleanTitle(title)
+        if (cleaned != title && cleaned.isNotBlank()) {
+            val result3 = LrclibClient.fetch(artist, cleaned, durationMs)
+            if (result3 != null) return result3
+        }
+
+        return null
+    }
+
+    /** Strips common suffixes that can prevent a match on lyrics providers. */
+    private fun cleanTitle(title: String): String {
+        return title
+            .replace(Regex("""\s*\([^)]*\bfeat[^)]*\)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\[[^\]]*\bfeat[^\]]*\]""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\([^)]*\bremaster[^)]*\)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\[[^\]]*\bremaster[^\]]*\]""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\([^)]*\bversion[^)]*\)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\[[^\]]*\bversion[^\]]*\]""", RegexOption.IGNORE_CASE), "")
+            .trim()
     }
 }

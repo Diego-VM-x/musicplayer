@@ -94,6 +94,7 @@ fun LyricsScreen(
     }
 
     val active = clock.activeLine.value
+    val autoSynced by lyricsViewModel.autoSynced.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val suppressAutoScrollUntil = remember { mutableLongStateOf(0L) }
 
@@ -157,11 +158,11 @@ fun LyricsScreen(
             }
         }
 
-        // Honest state for embedded untimed text: no fake highlight, no drift.
+        // Honest state for lyrics without real source timestamps.
         if (lyrics.hasText && !lyrics.isSynced) {
             Text(
-                "Letra sin sincronización temporal",
-                color = ApplePalette.TextSecondary.copy(alpha = 0.62f),
+                if (autoSynced) "Letra sincronizada automáticamente" else "Letra sin sincronización temporal",
+                color = if (autoSynced) ApplePalette.TextSecondary else ApplePalette.TextSecondary.copy(alpha = 0.62f),
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier

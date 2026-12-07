@@ -398,6 +398,8 @@ fun PlaylistDetailScreen(
                                 },
                             )
                             Spacer(Modifier.width(14.dp))
+                            SongArtwork(song, Modifier.size(42.dp), RoundedCornerShape(9.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(song.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(song.artist, color = ApplePalette.TextSecondary, fontSize = 11.sp, maxLines = 1)
