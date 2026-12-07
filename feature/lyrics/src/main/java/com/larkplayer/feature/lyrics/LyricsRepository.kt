@@ -29,13 +29,26 @@ class LyricsRepository @Inject constructor(
     }
 
     /**
-     * True when [text] is Chinese but the song itself is not, which means the
-     * lyric belongs to a different (wrong-language) recording.
+     * True when [text] is predominantly Chinese but the song itself is not,
+     * which means the lyric belongs to a different (wrong-language) recording.
+     * A few CJK characters (titles, names) do not make a lyric Chinese.
      */
-    private fun isWrongLanguage(text: String, song: Song): Boolean =
-        LyricsTextUtils.looksChinese(text) &&
-            !LyricsTextUtils.looksChinese(song.title) &&
-            !LyricsTextUtils.looksChinese(song.artist)
+    private fun isWrongLanguage(text: String, song: Song): Boolean {
+        if (!LyricsTextUtils.looksChinese(text)) return false
+        if (LyricsTextUtils.looksChinese(song.title) || LyricsTextUtils.looksChinese(song.artist))
+            return false
+        // Count CJK ideographs vs total length: reject only when Chinese dominates.
+        var cjk = 0
+        var letters = 0
+        for (ch in text) {
+            val code = ch.code
+            when {
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF || code in 0xF900..0xFAFF -> cjk++
+                code > 0x7F -> letters++ // any non-ASCII non-CJK counts as non-Chinese
+            }
+        }
+        return cjk >= 4 && cjk * 2 >= text.length
+    }
 
     /** Loads lyrics for a song identified by title/artist/path (DB first). */
     suspend fun loadForTitle(
@@ -209,21 +222,47 @@ class LyricsRepository @Inject constructor(
         title: String,
         durationMs: Long,
     ): String? {
-        // 1. artist + title (best match)
-        val result = LrclibClient.fetch(artist, title, durationMs)
-        if (result != null) return result
+        val tried = mutableSetOf<String>()
 
-        // 2. title only (artist tag may be wrong or missing)
-        if (title.isNotBlank()) {
-            val result2 = LrclibClient.fetch("", title, durationMs)
-            if (result2 != null) return result2
+        suspend fun tryFetch(a: String, t: String): String? {
+            val key = "$a||$t"
+            if (tried.contains(key) || t.isBlank()) return null
+            tried.add(key)
+            val result = LrclibClient.fetch(a, t, durationMs)
+            if (result != null) return result
+            return null
         }
 
-        // 3. cleaned title (strips feat / remaster / version) + artist
+        // 1. artist + title (best match)
+        val r1 = tryFetch(artist, title)
+        if (r1 != null) return r1
+
+        // 2. title only (artist tag may be wrong or missing)
+        val r2 = tryFetch("", title)
+        if (r2 != null) return r2
+
+        // 3. artist only (some pages index by artist)
+        if (artist.isNotBlank()) {
+            val r3 = tryFetch(artist, "")
+            if (r3 != null) return r3
+        }
+
+        // 4. aggressively cleaned title (removes anything in brackets/parens)
+        val stripped = title
+            .replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "")
+            .trim()
+        if (stripped != title && stripped.isNotBlank()) {
+            val r4 = tryFetch(artist, stripped)
+            if (r4 != null) return r4
+            val r5 = tryFetch("", stripped)
+            if (r5 != null) return r5
+        }
+
+        // 6. cleaned title (strips feat / remaster / version) + artist
         val cleaned = cleanTitle(title)
         if (cleaned != title && cleaned.isNotBlank()) {
-            val result3 = LrclibClient.fetch(artist, cleaned, durationMs)
-            if (result3 != null) return result3
+            val r6 = tryFetch(artist, cleaned)
+            if (r6 != null) return r6
         }
 
         return null

@@ -80,6 +80,8 @@ import com.larkplayer.feature.player.PlayerRepository.Companion.MODE_REPEAT_ALL
 import com.larkplayer.feature.player.PlayerRepository.Companion.MODE_REPEAT_ONE
 import com.larkplayer.feature.player.PlayerRepository.Companion.MODE_SHUFFLE
 import com.larkplayer.feature.player.R as FeatureR
+import kotlin.math.abs
+
 import kotlinx.coroutines.launch
 
 /** Cola de reproducción con mini-player fijo, controles de modo y reordenación. */
@@ -110,6 +112,17 @@ fun QueueScreen(
     val rowPx = with(density) { 66.dp.toPx() }
     val currentId = viewModel.queue().getOrNull(current)?.mediaId
     val listState = rememberLazyListState()
+
+    // Centra la canción que se está reproduciendo al abrir la cola y cada vez
+    // que cambia la canción actual. Si la canción no está en la cola visible
+    // (displayOrder), no se hace scroll.
+    LaunchedEffect(current) {
+        val indexActual = displayOrder.indexOfFirst { it.mediaId == currentId }
+        if (indexActual >= 0) {
+            listState.animateScrollToItem(indexActual)
+        }
+    }
+
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     // Long-press a row to ask for confirmation before removing that song.
@@ -355,17 +368,15 @@ fun QueueScreen(
                                                     val pointerY = rowTopPx + change.position.y
                                                     val start = listState.layoutInfo.viewportStartOffset.toFloat()
                                                     val end = listState.layoutInfo.viewportEndOffset.toFloat()
-                                                    val edgePx = with(density) { 72.dp.toPx() }
-                                                    val speed = with(density) { 28.dp.toPx() }
-                                                    when {
-                                                        pointerY < start + edgePx -> {
-                                                            val strength = ((start + edgePx - pointerY) / edgePx).coerceIn(0f, 1f)
-                                                            scope.launch { listState.animateScrollBy(-speed * strength) }
-                                                        }
-                                                        pointerY > end - edgePx -> {
-                                                            val strength = ((pointerY - (end - edgePx)) / edgePx).coerceIn(0f, 1f)
+                                                    val viewportHeight = (end - start).coerceAtLeast(1f)
+                                                    val center = start + viewportHeight / 2f
+                                                    // Distancia del dedo al centro del viewport: negativo = arriba,
+                                                    // positivo = abajo. Cuanto más lejos del centro, más rápido scrollea.
+                                                    val strength = ((pointerY - center) / (viewportHeight / 2f)).coerceIn(-1f, 1f)
+                                                    if (abs(strength) > 0.08f) {
+                                                            val baseSpeed = with(density) { 30.dp.toPx() }
+                                                            val speed = baseSpeed * (1f + abs(strength))
                                                             scope.launch { listState.animateScrollBy(speed * strength) }
-                                                        }
                                                     }
                                                 }
 
