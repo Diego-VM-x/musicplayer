@@ -14,8 +14,8 @@ android {
         applicationId = "com.larkplayer.clean"
         minSdk = 24
         targetSdk = 35
-        versionCode = 59
-        versionName = "1.2.0-beta.3"
+        versionCode = 60
+        versionName = "1.2.0-beta.4"
     }
 
     lint {
