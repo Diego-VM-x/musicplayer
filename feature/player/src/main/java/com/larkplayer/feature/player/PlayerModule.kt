@@ -17,10 +17,18 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object PlayerModule {
+    /** Shared with the equalizer UI so preset changes reach the audio sink. */
     @Provides
     @Singleton
-    fun provideExoPlayer(@ApplicationContext context: Context): ExoPlayer =
-        ExoPlayer.Builder(context, SpectrumRenderersFactory(context))
+    fun provideEqualizerProcessor(): EqualizerAudioProcessor = EqualizerAudioProcessor()
+
+    @Provides
+    @Singleton
+    fun provideExoPlayer(
+        @ApplicationContext context: Context,
+        equalizer: EqualizerAudioProcessor,
+    ): ExoPlayer =
+        ExoPlayer.Builder(context, SpectrumRenderersFactory(context, equalizer))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -34,7 +42,10 @@ object PlayerModule {
             .build()
 
     /** Installs a PCM tap so the visualizer can read real audio with no permission. */
-    private class SpectrumRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+    private class SpectrumRenderersFactory(
+        context: Context,
+        private val equalizer: EqualizerAudioProcessor,
+    ) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -42,7 +53,8 @@ object PlayerModule {
         ): AudioSink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(PcmSpectrumProcessor()))
+            // Equalizer last so the visualizer keeps reading the original mix.
+            .setAudioProcessors(arrayOf(PcmSpectrumProcessor(), equalizer))
             .build()
     }
 }

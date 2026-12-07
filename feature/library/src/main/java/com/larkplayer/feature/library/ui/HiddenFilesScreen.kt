@@ -1,6 +1,7 @@
 package com.larkplayer.feature.library.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.larkplayer.core.designsystem.component.CircleIconButton
+import com.larkplayer.core.designsystem.component.LarkAppear
+import com.larkplayer.core.designsystem.component.pressScale
 import com.larkplayer.core.designsystem.theme.ApplePalette
 
 /** Hidden files: songs hidden from the library, restorable at any time. */
@@ -47,6 +51,7 @@ fun HiddenFilesScreen(
         }
 
         if (state.hiddenSongs.isEmpty()) {
+            LarkAppear {
             Column(
                 Modifier.fillMaxWidth().padding(40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -61,11 +66,12 @@ fun HiddenFilesScreen(
                     fontSize = 12.sp,
                 )
             }
+            }
         } else {
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 30.dp)) {
                 items(state.hiddenSongs, key = { it.id }) { song ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                        Modifier.fillMaxWidth().animateItem().padding(horizontal = 12.dp, vertical = 4.dp)
                             .padding(horizontal = 6.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -81,7 +87,12 @@ fun HiddenFilesScreen(
                             )
                             Text(song.artist, color = ApplePalette.TextSecondary, fontSize = 11.5.sp, maxLines = 1)
                         }
-                        TextButton(onClick = { viewModel.unhideSong(song.id) }) {
+                        val unhideInteraction = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = { viewModel.unhideSong(song.id) },
+                            interactionSource = unhideInteraction,
+                            modifier = Modifier.pressScale(unhideInteraction),
+                        ) {
                             Text("Mostrar", color = ApplePalette.Blue)
                         }
                     }

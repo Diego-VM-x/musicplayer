@@ -4,6 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,7 +113,7 @@ fun SettingsRow(
 ) {
     Row(
         modifier = modifier
-            .clickable(enabled = onClick != null) { onClick?.invoke() }
+            .animatedClickable(enabled = onClick != null) { onClick?.invoke() }
             .heightIn(min = 62.dp)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -184,14 +189,27 @@ fun LarkPill(
     showText: Boolean = true,
 ) {
     val isFlat = LocalFlatSurface.current
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) accent
+        else if (isFlat) Color(0xFF24252B)
+        else Color.White.copy(alpha = 0.07f),
+        animationSpec = tween(170),
+        label = "pill_background",
+    )
+    val pillIconColor by animateColorAsState(
+        targetValue = if (selected) Color.White else Color(0xFFB8B8BE),
+        animationSpec = tween(170),
+        label = "pill_icon_tint",
+    )
+    val pillTextColor by animateColorAsState(
+        targetValue = if (selected) Color.White else Color(0xFFC5C5CB),
+        animationSpec = tween(170),
+        label = "pill_text_tint",
+    )
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) accent
-                else if (isFlat) Color(0xFF24252B)
-                else Color.White.copy(alpha = 0.07f)
-            )
+            .background(pillColor)
             .then(
                 if (isFlat || selected) Modifier
                 else Modifier.border(
@@ -199,7 +217,7 @@ fun LarkPill(
                     RoundedCornerShape(50),
                 )
             )
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = if (showText) 16.dp else 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -208,7 +226,7 @@ fun LarkPill(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected) Color.White else Color(0xFFB8B8BE),
+                tint = pillIconColor,
                 modifier = Modifier.size(16.dp),
             )
             if (showText) Spacer(Modifier.width(7.dp))
@@ -216,7 +234,7 @@ fun LarkPill(
         if (showText) {
             Text(
                 text,
-                color = if (selected) Color.White else Color(0xFFC5C5CB),
+                color = pillTextColor,
                 fontSize = 12.5.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             )
@@ -292,6 +310,11 @@ fun LarkProgressLine(
     modifier: Modifier = Modifier,
     track: Color = Color.White.copy(alpha = 0.22f),
 ) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 380f),
+        label = "progress_fill",
+    )
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -305,7 +328,7 @@ fun LarkProgressLine(
         )
         Box(
             Modifier
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                .fillMaxWidth(animatedProgress)
                 .heightIn(min = 3.dp)
                 .clip(RoundedCornerShape(50))
                 .background(accent),

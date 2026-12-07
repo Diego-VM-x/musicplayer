@@ -13,6 +13,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -71,6 +72,8 @@ import androidx.media3.common.MediaItem
 import coil.compose.AsyncImage
 import com.larkplayer.core.designsystem.component.LarkDialog
 import com.larkplayer.core.designsystem.component.LarkGradientBackground
+import com.larkplayer.core.designsystem.component.animatedClickable
+import com.larkplayer.core.designsystem.component.animatedCombinedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.designsystem.R as DesignR
 import com.larkplayer.feature.player.PlayerRepository.Companion.MODE_REPEAT_ALL
@@ -109,6 +112,8 @@ fun QueueScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
+    // Long-press a row to ask for confirmation before removing that song.
+    var removeTarget by remember { mutableStateOf<MediaItem?>(null) }
 
     // This screen owns a pinned mini-player, so the floating one is hidden here.
     DisposableEffect(Unit) {
@@ -215,13 +220,27 @@ fun QueueScreen(
                                             else -> Color.Transparent
                                         },
                                     )
-                                    .clickable {
-                                        val original = viewModel.originalIndex(item.mediaId)
-                                        viewModel.playAtIndex(if (original >= 0) original else index)
-                                    }
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                // Tap plays; long-press asks to delete this row.
+                                // The drag handle stays outside so its own
+                                // long-press-to-reorder gesture is untouched.
+                                Row(
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .animatedCombinedClickable(
+                                            onClick = {
+                                                val original = viewModel.originalIndex(item.mediaId)
+                                                viewModel.playAtIndex(
+                                                    if (original >= 0) original else index,
+                                                )
+                                            },
+                                            onLongClick = { removeTarget = item },
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                 Box(
                                     Modifier
                                         .size(48.dp)
@@ -300,6 +319,7 @@ fun QueueScreen(
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
                                     }
+                                }
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 // Drag handle: long-press and drag to reorder the queue.
@@ -419,6 +439,42 @@ fun QueueScreen(
         }
     }
 
+    removeTarget?.let { target ->
+        val title = target.mediaMetadata.title?.toString().orEmpty().ifBlank { "esta canción" }
+        LarkDialog(onDismissRequest = { removeTarget = null }) {
+            Text("Quitar de la fila", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "¿Quitar «$title» de la cola de reproducción?",
+                color = ApplePalette.TextSecondary,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text(
+                    "Cancelar",
+                    color = ApplePalette.TextSecondary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.animatedClickable { removeTarget = null }.padding(12.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Quitar",
+                    color = Color(0xFFFF6B6B),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .animatedClickable {
+                            val targetIndex = viewModel.originalIndex(target.mediaId)
+                            if (targetIndex >= 0) viewModel.removeFromQueue(targetIndex)
+                            removeTarget = null
+                        }
+                        .padding(12.dp),
+                )
+            }
+        }
+    }
+
     if (confirmClear) {
         LarkDialog(onDismissRequest = { confirmClear = false }) {
             Text("Vaciar cola", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -434,7 +490,7 @@ fun QueueScreen(
                     "Cancelar",
                     color = ApplePalette.TextSecondary,
                     fontSize = 14.sp,
-                    modifier = Modifier.clickable { confirmClear = false }.padding(12.dp),
+                    modifier = Modifier.animatedClickable { confirmClear = false }.padding(12.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -443,7 +499,7 @@ fun QueueScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable {
+                        .animatedClickable {
                             confirmClear = false
                             viewModel.clearQueue()
                             onBack()
@@ -511,7 +567,7 @@ private fun QueueMiniPlayer(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.10f))
-                    .clickable(onClick = onPlayPause),
+                    .animatedClickable(onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -568,7 +624,7 @@ private fun QueueMiniPlayer(
             Modifier
                 .fillMaxWidth()
                 .height(26.dp)
-                .clickable(onClick = onOpenPlayer)
+                .animatedClickable(onClick = onOpenPlayer)
                 .pointerInput(onOpenPlayer) {
                     var swipedDown = false
                     detectVerticalDragGestures(
@@ -625,7 +681,7 @@ private fun QueueHeader(
             tint = Color.White.copy(alpha = 0.78f),
             modifier = Modifier
                 .size(22.dp)
-                .clickable(onClick = onLocate),
+                .animatedClickable(onClick = onLocate),
         )
         Spacer(Modifier.width(18.dp))
         Icon(
@@ -634,7 +690,7 @@ private fun QueueHeader(
             tint = Color.White.copy(alpha = 0.78f),
             modifier = Modifier
                 .size(22.dp)
-                .clickable(onClick = onClear),
+                .animatedClickable(onClick = onClear),
         )
     }
 }
@@ -648,18 +704,28 @@ private fun QueueToggle(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val background by androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) Color.White else Color.White.copy(alpha = 0.07f),
+        animationSpec = tween(180),
+        label = "queue_toggle_bg",
+    )
+    val contentColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (active) Color(0xFF141518) else Color.White.copy(alpha = 0.68f),
+        animationSpec = tween(180),
+        label = "queue_toggle_tint",
+    )
     Box(
         modifier = modifier
             .height(46.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (active) Color.White else Color.White.copy(alpha = 0.07f))
-            .clickable(onClick = onClick),
+            .background(background)
+            .animatedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(iconRes),
             contentDescription = label,
-            tint = if (active) Color(0xFF141518) else Color.White.copy(alpha = 0.68f),
+            tint = contentColor,
             modifier = Modifier.size(22.dp),
         )
     }

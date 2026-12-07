@@ -1,5 +1,6 @@
 package com.larkplayer.app.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -7,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -205,7 +208,8 @@ fun AppNavGraph(
         enterTransition = {
             if (targetState.destination.route == Routes.PLAYER) {
                 slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 4 } +
-                    fadeIn(tween(300))
+                    fadeIn(tween(300)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = tween(380, easing = FastOutSlowInEasing))
             } else {
                 slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { it / 6 } +
                     fadeIn(tween(280))
@@ -214,7 +218,8 @@ fun AppNavGraph(
         exitTransition = {
             if (initialState.destination.route == Routes.PLAYER) {
                 slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it / 4 } +
-                    fadeOut(tween(240))
+                    fadeOut(tween(240)) +
+                    scaleOut(targetScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))
             } else {
                 slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it / 6 } +
                     fadeOut(tween(240))
@@ -222,15 +227,18 @@ fun AppNavGraph(
         },
         popEnterTransition = {
             slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { -it / 6 } +
-                fadeIn(tween(280))
+                fadeIn(tween(280)) +
+                scaleIn(initialScale = 0.985f, animationSpec = tween(300, easing = FastOutSlowInEasing))
         },
         popExitTransition = {
             if (initialState.destination.route == Routes.PLAYER) {
                 slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it / 4 } +
-                    fadeOut(tween(240))
+                    fadeOut(tween(240)) +
+                    scaleOut(targetScale = 0.97f, animationSpec = tween(300, easing = FastOutSlowInEasing))
             } else {
                 slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 6 } +
-                    fadeOut(tween(240))
+                    fadeOut(tween(240)) +
+                    scaleOut(targetScale = 0.985f, animationSpec = tween(280, easing = FastOutSlowInEasing))
             }
         },
     ) {
@@ -317,11 +325,15 @@ fun AppNavGraph(
 
         // Floating mini-player on every screen except full player, settings and
         // the playlist editor (which hides it through MiniPlayerOverlay).
-        if (miniAllowed) {
-            MiniPlayer(
-                onOpen = { navController.go(Routes.PLAYER) },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
+        AnimatedVisibility(
+            visible = miniAllowed,
+            enter = slideInVertically(tween(280, easing = FastOutSlowInEasing)) { it / 3 } +
+                fadeIn(tween(200)),
+            exit = slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } +
+                fadeOut(tween(160)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            MiniPlayer(onOpen = { navController.go(Routes.PLAYER) })
         }
     }
 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.larkplayer.core.designsystem.theme.ApplePalette
+import com.larkplayer.core.designsystem.component.animatedClickable
 
 @Composable
 fun FeedbackScreen(onBack: () -> Unit) {
@@ -57,7 +58,7 @@ fun FeedbackScreen(onBack: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .background(ApplePalette.Blue, RoundedCornerShape(50))
-                .clickable {
+                .animatedClickable {
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = android.net.Uri.parse("mailto:dev@larkclean.local")
                         putExtra(Intent.EXTRA_SUBJECT, "Opinión Lark Player mod")

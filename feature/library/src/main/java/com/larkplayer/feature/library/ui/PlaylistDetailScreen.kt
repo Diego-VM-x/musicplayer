@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,12 +90,16 @@ import com.larkplayer.core.designsystem.component.GlassPillButton
 import com.larkplayer.core.designsystem.component.GlassSelectionBar
 import com.larkplayer.core.designsystem.component.GlassSheetColor
 import com.larkplayer.core.designsystem.component.GlassTag
+import com.larkplayer.core.designsystem.component.LarkAppear
 import com.larkplayer.core.designsystem.component.LarkDialog
 import com.larkplayer.core.designsystem.component.LarkGradientBackground
 import com.larkplayer.core.designsystem.component.LarkSheet
 import com.larkplayer.core.designsystem.component.LarkTextField
 import com.larkplayer.core.designsystem.component.SelectionAction
 import com.larkplayer.core.designsystem.component.SoftCheck
+import com.larkplayer.core.designsystem.component.animatedClickable
+import com.larkplayer.core.designsystem.component.animatedCombinedClickable
+import com.larkplayer.core.designsystem.component.pressScale
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.designsystem.R as DesignR
 import com.larkplayer.core.model.Song
@@ -286,6 +291,7 @@ fun PlaylistDetailScreen(
                 }
                 if (state.playlist != null && state.songs.isEmpty()) {
                     item {
+                        LarkAppear {
                         Column(
                             Modifier
                                 .fillMaxWidth()
@@ -302,6 +308,7 @@ fun PlaylistDetailScreen(
                             Text("Esta playlist está vacía", color = Color.White, fontSize = 15.sp)
                             Spacer(Modifier.height(16.dp))
                             GlassPillButton("Agregar canciones", onClick = { addSheet = true }, icon = Icons.Rounded.Add)
+                        }
                         }
                     }
                 }
@@ -385,7 +392,8 @@ fun PlaylistDetailScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .animateItem()
+                                .animatedClickable {
                                     addSelected = if (song.id in addSelected) addSelected - song.id else addSelected + song.id
                                 }
                                 .padding(vertical = 9.dp),
@@ -449,7 +457,7 @@ fun PlaylistDetailScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .animatedClickable {
                                 viewModel.addSongsToOtherPlaylist(playlist.playlist.id, state.selectedIds)
                                 targetSheet = false
                                 viewModel.clearSelection()
@@ -490,7 +498,7 @@ fun PlaylistDetailScreen(
                     "Cancelar",
                     color = ApplePalette.TextSecondary,
                     fontSize = 14.sp,
-                    modifier = Modifier.clickable { confirmDelete = false }.padding(12.dp),
+                    modifier = Modifier.animatedClickable { confirmDelete = false }.padding(12.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -498,7 +506,7 @@ fun PlaylistDetailScreen(
                     color = Color(0xFFFF6B6B),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.animatedClickable {
                         confirmDelete = false
                         viewModel.deletePlaylist(onBack)
                     }.padding(12.dp),
@@ -578,7 +586,7 @@ private fun PlaylistHero(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.08f))
-                    .clickable(onClick = onBack),
+                    .animatedClickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -597,7 +605,12 @@ private fun PlaylistHero(
                         .padding(horizontal = 2.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { onSortMenuChange(true) }, modifier = Modifier.size(40.dp)) {
+                    val sortInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { onSortMenuChange(true) },
+                        modifier = Modifier.size(40.dp).pressScale(sortInteraction),
+                        interactionSource = sortInteraction,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_lark_detail_sort),
                             contentDescription = "Ordenar",
@@ -612,7 +625,12 @@ private fun PlaylistHero(
                             .height(20.dp)
                             .background(Color.White.copy(alpha = 0.12f)),
                     )
-                    IconButton(onClick = { onMoreMenuChange(true) }, modifier = Modifier.size(40.dp)) {
+                    val moreInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { onMoreMenuChange(true) },
+                        modifier = Modifier.size(40.dp).pressScale(moreInteraction),
+                        interactionSource = moreInteraction,
+                    ) {
                         Icon(
                             painter = painterResource(DesignR.drawable.ic_lark_more),
                             contentDescription = "Más opciones",
@@ -684,7 +702,7 @@ private fun PlaylistHero(
                 Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onEdit),
+                    .animatedClickable(onClick = onEdit),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -742,7 +760,7 @@ private fun DetailPillButton(
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.09f))
             .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -778,7 +796,7 @@ private fun DetailMiniPlayer(
             .navigationBarsPadding()
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .background(barColor)
-            .clickable(onClick = onOpen),
+            .animatedClickable(pressedScale = 0.985f, onClick = onOpen),
     ) {
         Row(
             Modifier
@@ -824,7 +842,7 @@ private fun DetailMiniPlayer(
                 Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onToggleShuffle),
+                    .animatedClickable(onClick = onToggleShuffle),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -840,7 +858,7 @@ private fun DetailMiniPlayer(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f))
-                    .clickable(onClick = onTogglePlay),
+                    .animatedClickable(onClick = onTogglePlay),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -922,7 +940,7 @@ private fun DetailSongRow(
                     else -> Color.Transparent
                 }
             )
-            .combinedClickable(
+            .animatedCombinedClickable(
                 onClick = onClick,
                 onLongClick = if (manualOrder) null else onLongClick,
             )
@@ -1106,7 +1124,7 @@ private fun PlaylistEditor(
                         "Cancelar",
                         color = ApplePalette.TextSecondary,
                         fontSize = 14.sp,
-                        modifier = Modifier.clickable(onClick = onCancel).padding(12.dp),
+                        modifier = Modifier.animatedClickable(onClick = onCancel).padding(12.dp),
                     )
                     Spacer(Modifier.width(12.dp))
                     GlassPillButton(

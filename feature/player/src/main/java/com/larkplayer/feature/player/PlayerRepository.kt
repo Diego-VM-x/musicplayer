@@ -662,6 +662,12 @@ class PlayerRepository @Inject constructor(
         }
     }
 
+    /** True when a connected controller has at least one media item queued. */
+    fun hasMediaItems(): Boolean {
+        val c = _controller.value ?: return false
+        return runCatching { c.isConnected && c.mediaItemCount > 0 }.getOrDefault(false)
+    }
+
     fun currentIndex(): Int {
         val c = _controller.value ?: return -1
         return runCatching { c.currentMediaItemIndex }.getOrDefault(-1)

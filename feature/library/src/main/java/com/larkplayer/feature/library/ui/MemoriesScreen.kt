@@ -40,6 +40,7 @@ import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.model.Song
 import com.larkplayer.feature.library.LibraryRepository
 import com.larkplayer.feature.player.PlayerRepository
+import com.larkplayer.core.designsystem.component.animatedClickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -125,10 +126,11 @@ fun MemoriesScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .padding(vertical = 3.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color.White.copy(alpha = 0.04f))
-                            .clickable {
+                            .animatedClickable {
                                 viewModel.play(songs, index)
                                 onOpenPlayer()
                             }

@@ -126,6 +126,32 @@ object LyricsTextUtils {
         Regex("""<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""").containsMatchIn(text)
 
     /**
+     * True when [text] is written in Chinese: at least four CJK ideographs and
+     * no Japanese kana / Korean hangul. Used to reject a wrong-language lyric
+     * (LRCLIB sometimes returns a Chinese cover for a Latin-titled song).
+     */
+    fun looksChinese(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        var cjk = 0
+        for (ch in text) {
+            val code = ch.code
+            when {
+                // Hiragana / katakana: Japanese, not Chinese.
+                code in 0x3040..0x30FF -> return false
+                // Hangul syllables: Korean, not Chinese.
+                code in 0xAC00..0xD7AF -> return false
+                code in 0x4E00..0x9FFF ||
+                    code in 0x3400..0x4DBF ||
+                    code in 0xF900..0xFAFF -> {
+                    cjk++
+                    if (cjk >= 4) return true
+                }
+            }
+        }
+        return false
+    }
+
+    /**
      * Richness of a lyrics source: 2 = word timing, 1 = line timing, 0 = plain.
      * Used to prefer a SYLT tag or an enhanced .lrc over a plain USLT/.txt.
      */

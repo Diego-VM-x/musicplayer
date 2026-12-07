@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.larkplayer.core.designsystem.component.LarkSheet
+import com.larkplayer.core.designsystem.component.animatedClickable
 
 /**
  * Full track options sheet exactly as seen in Lark Player original:
@@ -182,7 +183,7 @@ private fun SheetOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

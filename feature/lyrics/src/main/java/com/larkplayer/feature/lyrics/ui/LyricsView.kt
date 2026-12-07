@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.larkplayer.core.designsystem.component.CircleIconButton
+import com.larkplayer.core.designsystem.component.pressScale
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.model.LyricLine
 import com.larkplayer.feature.player.ui.PlayerViewModel
@@ -197,7 +199,12 @@ fun LyricsScreen(
                 .padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { lyricsViewModel.adjustOffset(-100) }) {
+            val minusInteraction = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = { lyricsViewModel.adjustOffset(-100) },
+                interactionSource = minusInteraction,
+                modifier = Modifier.pressScale(minusInteraction),
+            ) {
                 Text("−0.1 s", color = ApplePalette.TextSecondary)
             }
             Text(
@@ -206,9 +213,15 @@ fun LyricsScreen(
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
-            TextButton(onClick = { lyricsViewModel.adjustOffset(100) }) {
+            val plusInteraction = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = { lyricsViewModel.adjustOffset(100) },
+                interactionSource = plusInteraction,
+                modifier = Modifier.pressScale(plusInteraction),
+            ) {
                 Text("+0.1 s", color = ApplePalette.TextSecondary)
             }
+            val searchInteraction = remember { MutableInteractionSource() }
             TextButton(
                 onClick = {
                     lyricsViewModel.searchOnline(
@@ -218,8 +231,20 @@ fun LyricsScreen(
                         songId = playerState.id,
                     )
                 },
+                interactionSource = searchInteraction,
+                modifier = Modifier.pressScale(searchInteraction),
             ) {
                 Text("Buscar online", color = MaterialTheme.colorScheme.primary)
+            }
+            if (lyrics.hasText) {
+                val clearInteraction = remember { MutableInteractionSource() }
+                TextButton(
+                    onClick = { lyricsViewModel.clearLyrics(playerState.id) },
+                    interactionSource = clearInteraction,
+                    modifier = Modifier.pressScale(clearInteraction),
+                ) {
+                    Text("Quitar letra", color = ApplePalette.TextSecondary)
+                }
             }
         }
     }

@@ -1,8 +1,6 @@
 package com.larkplayer.feature.equalizer
 
-import android.content.Context
-import android.media.audiofx.Equalizer
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.larkplayer.feature.player.EqualizerAudioProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,97 +11,72 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Owns the real audio effect and the Media3 DSP mirror of the original presets. */
+/**
+ * Owns the equalizer state and keeps it in sync with the shared Media3 audio
+ * processor installed in the ExoPlayer sink.
+ *
+ * Using the sink processor instead of the platform `audiofx.Equalizer` makes
+ * the equalizer global: it is active for every song and survives session
+ * changes, and it exposes ten truly independent bands instead of the five (or
+ * fewer) bands many devices report. Settings are restored when the singleton is
+ * created at app startup, so they apply before the first playback.
+ */
 @Singleton
 class EqualizerManager @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val store: EqualizerStore,
+    private val processor: EqualizerAudioProcessor,
 ) {
     data class State(
-        val available: Boolean = false,
+        val available: Boolean = true,
         val enabled: Boolean = false,
         val presetId: Int = 15,
-        val bandCount: Int = EqPresets.CUTOFFS_5.size,
-        val levels: IntArray = EqPresets.preset(15).levels5.copyOf(),
-        val cutoffs: IntArray = EqPresets.CUTOFFS_5.copyOf(),
+        val bandCount: Int = EqPresets.CUTOFFS_10.size,
+        val levels: IntArray = EqPresets.preset(15).levels10.copyOf(),
+        val cutoffs: IntArray = EqPresets.CUTOFFS_10.copyOf(),
         val minLevel: Int = EqPresets.MIN_LEVEL,
         val maxLevel: Int = EqPresets.MAX_LEVEL,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var effect: Equalizer? = null
-    private var attachedSession = -1
     private var restored = false
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /** Media3 AudioProcessor with the same bands; ready for a DefaultAudioSink. */
-    val media3Processor: EqualizerAudioProcessor = EqualizerAudioProcessor()
+    init {
+        // Restore immediately: the processor is already in the audio path, so
+        // the user's curve must be applied without opening the equalizer screen.
+        scope.launch { restore() }
+    }
 
     suspend fun restore() {
         if (restored) return
         restored = true
-        val saved = runCatching { store.load() }.getOrNull() ?: return
-        val count = if (saved.bandCount > 0) saved.bandCount else EqPresets.CUTOFFS_5.size
+        val saved = runCatching { store.load() }.getOrNull() ?: run {
+            syncProcessor()
+            return
+        }
+        // The UI always exposes ten bands now; resample a curve saved with the
+        // old 5-band layout so the user keeps their sound.
+        val levels = when {
+            saved.bandCount == EqPresets.CUTOFFS_10.size &&
+                saved.levels.size == EqPresets.CUTOFFS_10.size -> saved.levels
+            saved.levels.isEmpty() -> EqPresets.preset(saved.presetId).levels10
+            else -> resample(saved.levels, EqPresets.CUTOFFS_10.size)
+        }
         _state.value = State(
-            available = _state.value.available,
+            available = true,
             enabled = saved.enabled,
             presetId = saved.presetId,
-            bandCount = count,
-            levels = saved.levels,
-            cutoffs = EqPresets.cutoffsFor(count),
+            bandCount = EqPresets.CUTOFFS_10.size,
+            levels = levels,
+            cutoffs = EqPresets.CUTOFFS_10.copyOf(),
         )
-        effect?.let {
-            it.enabled = saved.enabled
-            applyToEffect(it)
-        }
-        syncProcessor()
-    }
-
-    /** Attaches the platform effect to the ExoPlayer audio session (Lark's real path). */
-    fun ensureAttached(sessionId: Int) {
-        if (sessionId <= 0 || sessionId == attachedSession) return
-        attachedSession = sessionId
-        effect?.let { runCatching { it.release() } }
-        effect = null
-
-        runCatching {
-            val created = Equalizer(0, sessionId)
-            val count = created.numberOfBands.toInt().coerceAtLeast(1)
-            val range = created.bandLevelRange
-            val current = _state.value
-            val levels = if (count == current.bandCount && current.levels.size == count) {
-                current.levels.copyOf()
-            } else {
-                EqPresets.preset(current.presetId).levelsFor(count)
-            }
-            // audiofx reports centre frequencies in milliHz and levels in millibel;
-            // Lark displays Hz and -15..15 units (100 millibel per unit).
-            val cutoffs = (0 until count).map { i ->
-                runCatching { created.getCenterFreq(i.toShort()) / 1000 }.getOrDefault(0)
-            }.toIntArray().let { if (it.all { f -> f > 0 }) it else EqPresets.cutoffsFor(count) }
-
-            _state.value = current.copy(
-                available = true,
-                bandCount = count,
-                levels = levels,
-                cutoffs = cutoffs,
-                minLevel = (range.getOrNull(0)?.toInt() ?: -1_500) / 100,
-                maxLevel = (range.getOrNull(1)?.toInt() ?: 1_500) / 100,
-            )
-            created.enabled = current.enabled
-            applyToEffect(created)
-            effect = created
-        }.onFailure {
-            _state.value = _state.value.copy(available = false)
-        }
         syncProcessor()
     }
 
     fun setEnabled(enabled: Boolean) {
         _state.value = _state.value.copy(enabled = enabled)
-        runCatching { effect?.enabled = enabled }
         syncProcessor()
         persist()
     }
@@ -112,7 +85,6 @@ class EqualizerManager @Inject constructor(
         val current = _state.value
         val preset = EqPresets.preset(presetId)
         _state.value = current.copy(presetId = preset.id, levels = preset.levelsFor(current.bandCount))
-        effect?.let { applyToEffect(it) }
         syncProcessor()
         persist()
     }
@@ -124,26 +96,13 @@ class EqualizerManager @Inject constructor(
         next[index] = level.coerceIn(current.minLevel, current.maxLevel)
         val matching = EqPresets.ALL.firstOrNull { it.levelsFor(current.bandCount).contentEquals(next) }
         _state.value = current.copy(levels = next, presetId = matching?.id ?: EqPresets.CUSTOM)
-        effect?.let { applyToEffect(it) }
         syncProcessor()
         persist()
     }
 
-    private fun applyToEffect(target: Equalizer) {
-        val current = _state.value
-        val range = runCatching { target.bandLevelRange }.getOrDefault(shortArrayOf(-1_500, 1_500))
-        for (i in current.levels.indices) {
-            val millibel = (current.levels[i] * 100).coerceIn(
-                range.getOrNull(0)?.toInt() ?: -1_500,
-                range.getOrNull(1)?.toInt() ?: 1_500,
-            )
-            runCatching { target.setBandLevel(i.toShort(), millibel.toShort()) }
-        }
-    }
-
     private fun syncProcessor() {
         val current = _state.value
-        media3Processor.configureBands(current.enabled, current.cutoffs, current.levels)
+        processor.configureBands(current.enabled, current.cutoffs, current.levels)
     }
 
     private fun persist() {
@@ -155,10 +114,18 @@ class EqualizerManager @Inject constructor(
         }
     }
 
-    /** Kept for completeness; the singleton normally lives as long as playback does. */
-    fun release() {
-        effect?.let { runCatching { it.release() } }
-        effect = null
-        attachedSession = -1
+    /** Linear resample of an old band layout onto the current band count. */
+    private fun resample(source: IntArray, count: Int): IntArray {
+        if (count <= 0) return IntArray(0)
+        if (source.size == count) return source.copyOf()
+        if (source.isEmpty()) return IntArray(count)
+        if (source.size == 1) return IntArray(count) { source[0] }
+        return IntArray(count) { i ->
+            val pos = i.toFloat() * (source.size - 1) / (count - 1)
+            val lo = pos.toInt().coerceIn(0, source.lastIndex)
+            val hi = (lo + 1).coerceAtMost(source.lastIndex)
+            val f = pos - lo
+            kotlin.math.round(source[lo] * (1f - f) + source[hi] * f).toInt()
+        }
     }
 }

@@ -110,6 +110,7 @@ import com.larkplayer.core.designsystem.component.GlassPill
 import com.larkplayer.core.designsystem.component.LarkDialog
 import com.larkplayer.core.designsystem.component.LarkSheet
 import com.larkplayer.core.designsystem.component.LarkTextField
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.feature.player.PlayerRepository
 import java.util.Locale
@@ -403,7 +404,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = viewModel::toggleFavorite),
+                        .animatedClickable(onClick = viewModel::toggleFavorite),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -424,7 +425,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .clickable { menuOpen = true },
+                        .animatedClickable { menuOpen = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -490,7 +491,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(34.dp)
-                        .clickable { visualizerSheetOpen = true },
+                        .animatedClickable { visualizerSheetOpen = true },
                 )
             }
 
@@ -544,7 +545,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = viewModel::skipPrevious),
+                        .animatedClickable(onClick = viewModel::skipPrevious),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -560,7 +561,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = viewModel::togglePlayPause),
+                        .animatedClickable(onClick = viewModel::togglePlayPause),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -579,7 +580,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = viewModel::skipNext),
+                        .animatedClickable(onClick = viewModel::skipNext),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -612,7 +613,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onEqualizer),
+                        .animatedClickable(onClick = onEqualizer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -627,7 +628,7 @@ fun PlayerScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onLyrics)
+                        .animatedClickable(onClick = onLyrics)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -646,7 +647,7 @@ fun PlayerScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onQueue),
+                        .animatedClickable(onClick = onQueue),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -701,7 +702,7 @@ fun PlayerScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable {
+                        .animatedClickable {
                             playlistPickerOpen = false
                             newPlaylistName = ""
                             createPlaylistOpen = true
@@ -719,7 +720,7 @@ fun PlayerScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable {
+                                .animatedClickable {
                                     viewModel.addCurrentToPlaylist(playlist.id)
                                     playlistPickerOpen = false
                                     Toast.makeText(context, "Agregada a ${playlist.name}", Toast.LENGTH_SHORT).show()
@@ -772,7 +773,7 @@ fun PlayerScreen(
                     color = ApplePalette.TextSecondary,
                     fontSize = 14.sp,
                     modifier = Modifier
-                        .clickable {
+                        .animatedClickable {
                             createPlaylistOpen = false
                             newPlaylistName = ""
                         }
@@ -785,7 +786,7 @@ fun PlayerScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable(enabled = newPlaylistName.isNotBlank()) {
+                        .animatedClickable(enabled = newPlaylistName.isNotBlank()) {
                             viewModel.createPlaylistWithCurrent(newPlaylistName.trim())
                             createPlaylistOpen = false
                             newPlaylistName = ""
@@ -812,7 +813,7 @@ fun PlayerScreen(
                     "Cancelar",
                     color = ApplePalette.TextSecondary,
                     fontSize = 14.sp,
-                    modifier = Modifier.clickable { confirmDelete = false }.padding(12.dp),
+                    modifier = Modifier.animatedClickable { confirmDelete = false }.padding(12.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -821,7 +822,7 @@ fun PlayerScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable {
+                        .animatedClickable {
                             confirmDelete = false
                             requestDelete()
                         }
@@ -857,7 +858,7 @@ private fun PlayerModeBadge(
             .clip(CircleShape)
             .background(Color(0xFF1B1C20))
             .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .clickable(onClick = onClick),
+            .animatedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -879,7 +880,7 @@ private fun nextMode(mode: Int): Int = when (mode) {
 private fun PlayerBottomLabel(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {

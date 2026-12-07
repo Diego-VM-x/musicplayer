@@ -75,6 +75,16 @@ class LyricsViewModel @Inject constructor(
         }
     }
 
+    /** Removes the lyrics of [songId] so the wrong-language text stays gone. */
+    fun clearLyrics(songId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.clearLyrics(songId) }
+            _lyrics.value = Lyrics(0)
+            _autoSynced.value = false
+            _notice.value = "Letra eliminada"
+        }
+    }
+
     /** Nudges the highlight earlier (negative) or later (positive). */
     fun adjustOffset(deltaMs: Int) = viewModelScope.launch {
         val id = _lyrics.value.songId

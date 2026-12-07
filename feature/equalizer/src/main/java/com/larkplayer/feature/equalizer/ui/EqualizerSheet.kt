@@ -1,5 +1,7 @@
 package com.larkplayer.feature.equalizer.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import com.larkplayer.core.designsystem.component.LarkGradientBackground
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.feature.equalizer.EqPresets
 import com.larkplayer.feature.equalizer.EqualizerViewModel
+import com.larkplayer.core.designsystem.component.animatedClickable
 import kotlin.math.roundToInt
 
 /**
@@ -109,9 +113,7 @@ fun EqualizerScreen(
                         max = state.maxLevel,
                         accent = accent,
                         gestureKey = state.bandCount,
-                        onValueChange = { level ->
-                            viewModel.setLevel(realBandIndex(index, state.levels.size), level)
-                        },
+                        onValueChange = { level -> viewModel.setLevel(index, level) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -192,7 +194,14 @@ private fun VerticalBandSlider(
     modifier: Modifier = Modifier,
 ) {
     val current = remember { mutableIntStateOf(value) }
-    current.intValue = value
+    val dragging = remember { mutableStateOf(false) }
+    // Accumulates sub-unit drag so slow, precise movements are never lost and
+    // only this band's value changes while the finger is down.
+    val pending = remember { mutableFloatStateOf(0f) }
+    if (!dragging.value) {
+        current.intValue = value
+        pending.floatValue = 0f
+    }
     val heightPx = remember { mutableFloatStateOf(0f) }
     val fraction = if (max > min) {
         ((value - min).toFloat() / (max - min)).coerceIn(0f, 1f)
@@ -208,15 +217,26 @@ private fun VerticalBandSlider(
             .fillMaxWidth()
             .onSizeChanged { heightPx.floatValue = it.height.toFloat() }
             .pointerInput(gestureKey, min, max) {
-                detectVerticalDragGestures { change, dragAmount ->
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        dragging.value = true
+                        pending.floatValue = 0f
+                    },
+                    onDragEnd = { dragging.value = false },
+                    onDragCancel = { dragging.value = false },
+                ) { change, dragAmount ->
                     change.consume()
                     val pxPerUnit = heightPx.floatValue / (max - min).coerceAtLeast(1)
                     if (pxPerUnit <= 0f) return@detectVerticalDragGestures
-                    val delta = (-dragAmount / pxPerUnit).roundToInt()
-                    if (delta == 0) return@detectVerticalDragGestures
-                    val next = (current.intValue + delta).coerceIn(min, max)
-                    current.intValue = next
-                    onValueChange(next)
+                    pending.floatValue += -dragAmount / pxPerUnit
+                    val steps = pending.floatValue.toInt()
+                    if (steps == 0) return@detectVerticalDragGestures
+                    pending.floatValue -= steps
+                    val next = (current.intValue + steps).coerceIn(min, max)
+                    if (next != current.intValue) {
+                        current.intValue = next
+                        onValueChange(next)
+                    }
                 }
             },
         contentAlignment = Alignment.Center,
@@ -251,17 +271,32 @@ private fun PresetCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val cardColor by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+        label = "preset_card_color",
+    )
+    val strokeColor by animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.10f),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+        label = "preset_card_stroke",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) accent else Color.White,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+        label = "preset_card_tint",
+    )
     Column(
         modifier = modifier
             .heightIn(min = 84.dp)
             .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
+            .background(cardColor)
             .border(
                 width = 1.dp,
-                color = if (selected) accent.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.10f),
+                color = strokeColor,
                 shape = shape,
             )
-            .clickable { onClick() }
+            .animatedClickable { onClick() }
             .padding(14.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.SpaceBetween,
@@ -269,7 +304,7 @@ private fun PresetCard(
         Icon(
             painter = painterResource(preset.iconRes),
             contentDescription = null,
-            tint = if (selected) accent else Color.White,
+            tint = iconTint,
             modifier = Modifier.size(26.dp),
         )
         Text(
@@ -313,12 +348,4 @@ private fun tenLevels(source: IntArray): IntArray {
     }
 }
 
-/** Maps a displayed band onto a real one when the device has fewer than ten bands. */
-private fun realBandIndex(index: Int, bandCount: Int): Int =
-    if (bandCount >= EQ_BAND_COUNT) {
-        index
-    } else {
-        (index.toFloat() * (bandCount - 1) / (EQ_BAND_COUNT - 1))
-            .roundToInt()
-            .coerceIn(0, maxOf(0, bandCount - 1))
-    }
+

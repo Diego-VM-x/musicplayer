@@ -19,6 +19,24 @@ class LyricsRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val songDao: SongDao,
 ) {
+    /** Marks a song whose lyrics were explicitly removed by the user. */
+    private val clearedMarker = "##LARK_LYRICS_CLEARED##"
+
+    /** Removes the cached lyrics for [songId] so they are not shown again. */
+    suspend fun clearLyrics(songId: Long) = withContext(Dispatchers.IO) {
+        if (songId > 0) runCatching { songDao.updateLyrics(songId, clearedMarker) }
+        Unit
+    }
+
+    /**
+     * True when [text] is Chinese but the song itself is not, which means the
+     * lyric belongs to a different (wrong-language) recording.
+     */
+    private fun isWrongLanguage(text: String, song: Song): Boolean =
+        LyricsTextUtils.looksChinese(text) &&
+            !LyricsTextUtils.looksChinese(song.title) &&
+            !LyricsTextUtils.looksChinese(song.artist)
+
     /** Loads lyrics for a song identified by title/artist/path (DB first). */
     suspend fun loadForTitle(
         title: String,
@@ -53,6 +71,9 @@ class LyricsRepository @Inject constructor(
     suspend fun loadForSongId(id: Long): Lyrics = withContext(Dispatchers.IO) {
         if (id <= 0) return@withContext Lyrics(0)
         val cached = songDao.lyricsFor(id)
+        // The user removed these lyrics on purpose: stay empty instead of
+        // re-fetching the same wrong-language result from the network.
+        if (cached == clearedMarker) return@withContext Lyrics(0)
         // Do not return early for a timed cache: replacing the sibling .lrc
         // file must still take effect. resolve() compares timedScore and keeps
         // the cache when nothing better was found.
@@ -94,6 +115,7 @@ class LyricsRepository @Inject constructor(
         val text = LrclibClient.fetch(artist, title, durationMs)
             ?.let { LyricsTextUtils.clean(it) }
             ?.takeIf { it.isNotBlank() }
+            ?.takeIf { !isWrongLanguage(it, Song(0, title, artist)) }
             ?: return@withContext null
         if (songId > 0) runCatching { songDao.updateLyrics(songId, text) }
         LrcParser.parse(songId, text)
@@ -108,10 +130,15 @@ class LyricsRepository @Inject constructor(
      * applied here: plain lyrics stay plain and scroll freely.
      */
     private suspend fun resolve(song: Song, cachedOverride: String? = null): Lyrics {
-        val cached = cachedOverride ?: if (song.id > 0) songDao.lyricsFor(song.id) else null
+        val rawCached = cachedOverride ?: if (song.id > 0) songDao.lyricsFor(song.id) else null
+        if (rawCached == clearedMarker) return Lyrics(song.id)
+        // A wrong-language cache (e.g. a Chinese cover kept from an older
+        // build) is ignored so the correct local/remote lyric can win.
+        val cached = rawCached?.takeIf { !isWrongLanguage(it, song) }
         val fresh = MediaFileUtils.findLyricsText(context, song)
             ?.let { LyricsTextUtils.clean(it) }
             ?.takeIf { it.isNotBlank() }
+            ?.takeIf { !isWrongLanguage(it, song) }
 
         val useFresh = fresh != null &&
             (cached.isNullOrBlank() || LyricsTextUtils.timedScore(fresh) > LyricsTextUtils.timedScore(cached))
@@ -127,6 +154,7 @@ class LyricsRepository @Inject constructor(
             val remote = fetchLyricsWithFallbacks(song.artist, song.title, song.duration)
                 ?.let { LyricsTextUtils.clean(it) }
                 ?.takeIf { it.isNotBlank() }
+                ?.takeIf { !isWrongLanguage(it, song) }
             if (remote != null) {
                 val remoteScore = LyricsTextUtils.timedScore(remote)
                 val localScore = if (chosen == null) -1 else LyricsTextUtils.timedScore(chosen)

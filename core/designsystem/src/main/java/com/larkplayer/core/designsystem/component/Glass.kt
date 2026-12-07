@@ -12,7 +12,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -84,11 +86,12 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     GlassSurface(
-        modifier = modifier.padding(4.dp),
+        modifier = modifier.pressScale(interaction).padding(4.dp),
         shape = RoundedCornerShape(50),
         alpha = 0.08f,
     ) {
-        IconButton(onClick = onClick) { content() }
+        IconButton(onClick = onClick, interactionSource = interaction) { content() }
     }
 }

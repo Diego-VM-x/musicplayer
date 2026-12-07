@@ -41,6 +41,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -97,6 +98,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         observeScreenWake()
         openPlayerOnStart = intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true
+
+        // Every launch should land on the player when a playback session is
+        // still loaded. The controller connects ~1s after startup, so wait for
+        // it instead of blocking the first frame (the library paints first).
+        if (!openPlayerOnStart) {
+            lifecycleScope.launch {
+                // The controller connects (and restores the persisted queue)
+                // shortly after startup; poll briefly without blocking the UI.
+                var hasMedia = false
+                for (i in 0 until 25) {
+                    if (playerRepository.hasMediaItems()) {
+                        hasMedia = true
+                        break
+                    }
+                    delay(200)
+                }
+                if (hasMedia) openPlayerRequests.tryEmit(Unit)
+            }
+        }
 
         // A cold start must stay on the Songs tab. LibraryViewModel restores the
         // last tab from DataStore in its init block, which can jump to Playlists;

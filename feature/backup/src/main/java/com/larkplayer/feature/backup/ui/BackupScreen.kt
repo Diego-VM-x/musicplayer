@@ -3,6 +3,12 @@ package com.larkplayer.feature.backup.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.larkplayer.core.designsystem.component.CircleIconButton
 import com.larkplayer.core.designsystem.component.LarkCard
 import com.larkplayer.core.designsystem.component.LarkSwitch
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.feature.backup.BackupScheduler
 import com.larkplayer.feature.backup.BackupViewModel
@@ -173,7 +180,7 @@ fun BackupScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { showTutorial = !showTutorial }
+                        .animatedClickable { showTutorial = !showTutorial }
                         .padding(horizontal = 16.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -209,7 +216,13 @@ fun BackupScreen(
                     )
                 }
 
-                if (showTutorial) {
+                AnimatedVisibility(
+                    visible = showTutorial,
+                    enter = expandVertically(tween(260), expandFrom = Alignment.Top) +
+                        fadeIn(tween(200)),
+                    exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Top) +
+                        fadeOut(tween(140)),
+                ) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -458,7 +471,7 @@ private fun BackupItemRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

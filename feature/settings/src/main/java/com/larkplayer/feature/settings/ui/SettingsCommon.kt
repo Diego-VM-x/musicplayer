@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,7 @@ import com.larkplayer.core.designsystem.component.CircleIconButton
 import com.larkplayer.core.designsystem.component.LarkSwitch
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.designsystem.theme.ApplePalette.Blue
+import com.larkplayer.core.designsystem.component.animatedClickable
 
 /** Standard Lark settings page: circular back, large title, scrollable body. */
 @Composable
@@ -117,14 +119,24 @@ fun LarkSegmented(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, (label, icon, selected) ->
+            val segmentColor by androidx.compose.animation.animateColorAsState(
+                targetValue = if (selected) accent else Color.Transparent,
+                animationSpec = androidx.compose.animation.core.tween(180),
+                label = "segment_bg_$index",
+            )
+            val segmentContent by androidx.compose.animation.animateColorAsState(
+                targetValue = if (selected) Color.Black else Color(0xFFC5C5CB),
+                animationSpec = androidx.compose.animation.core.tween(180),
+                label = "segment_ink_$index",
+            )
             Row(
                 Modifier
                     .weight(1f)
                     .background(
-                        if (selected) accent else Color.Transparent,
+                        segmentColor,
                         RoundedCornerShape(50),
                     )
-                    .clickable { onSelect(index) }
+                    .animatedClickable { onSelect(index) }
                     .padding(vertical = 11.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -132,13 +144,13 @@ fun LarkSegmented(
                 Icon(
                     icon,
                     null,
-                    tint = if (selected) Color.Black else Color(0xFFB9B9BF),
+                    tint = segmentContent,
                     modifier = Modifier.height(15.dp),
                 )
                 Spacer(Modifier.height(0.dp))
                 Text(
                     "  $label",
-                    color = if (selected) Color.Black else Color(0xFFC5C5CB),
+                    color = segmentContent,
                     fontSize = 12.5.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 )

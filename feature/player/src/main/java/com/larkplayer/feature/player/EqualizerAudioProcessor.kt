@@ -1,4 +1,4 @@
-package com.larkplayer.feature.equalizer
+package com.larkplayer.feature.player
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
@@ -17,17 +17,14 @@ import kotlin.math.sin
  * original Lark band. It can be installed in any DefaultAudioSink through
  * `setAudioProcessors(arrayOf(...))`.
  *
- * The live audio path in this build is the platform `audiofx.Equalizer`
- * attached to the ExoPlayer audio session (exactly what Lark 2027.1.8 does —
- * see MotionEqFragment.java:8,566). The sink itself is created in
- * feature/player/PlayerModule.kt, which is out of scope for this task, so this
- * processor mirrors the very same gains and is ready for sink integration.
+ * It is installed globally in the ExoPlayer audio sink (PlayerModule), so the
+ * equalizer applies to every song without needing the equalizer screen open.
  */
 class EqualizerAudioProcessor : BaseAudioProcessor() {
 
     @Volatile private var enabled = false
     @Volatile private var levelsDb = IntArray(0)
-    @Volatile private var cutoffsHz = EqPresets.CUTOFFS_5
+    @Volatile private var cutoffsHz = IntArray(0)
     private var sampleRate = 0
     private var channels = 0
     private var encoding = C.ENCODING_PCM_16BIT

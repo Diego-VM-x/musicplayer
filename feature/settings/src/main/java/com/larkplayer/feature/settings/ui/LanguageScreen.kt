@@ -28,6 +28,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.larkplayer.core.designsystem.component.CircleIconButton
 import com.larkplayer.core.designsystem.component.LarkDivider
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.feature.settings.SettingsViewModel
 
@@ -146,7 +147,7 @@ private fun LanguageRow(label: String, selected: Boolean, accent: Color, onClick
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

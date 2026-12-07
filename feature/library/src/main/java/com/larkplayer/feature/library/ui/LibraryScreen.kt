@@ -103,6 +103,7 @@ import com.larkplayer.core.designsystem.component.GlassMenu
 import com.larkplayer.core.designsystem.component.GlassPillButton
 import com.larkplayer.core.designsystem.component.GlassSelectionBar
 import com.larkplayer.core.designsystem.component.GlassTag
+import com.larkplayer.core.designsystem.component.LarkAppear
 import com.larkplayer.core.designsystem.component.LarkDialog
 import com.larkplayer.core.designsystem.component.LarkGradientBackground
 import com.larkplayer.core.designsystem.component.LarkPill
@@ -110,6 +111,8 @@ import com.larkplayer.core.designsystem.component.LarkSheet
 import com.larkplayer.core.designsystem.component.LarkTextField
 import com.larkplayer.core.designsystem.component.SelectionAction
 import com.larkplayer.core.designsystem.component.SoftCheck
+import com.larkplayer.core.designsystem.component.animatedClickable
+import com.larkplayer.core.designsystem.component.animatedCombinedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.model.Song
 import com.larkplayer.feature.player.ui.PlayerViewModel
@@ -491,7 +494,8 @@ fun LibraryScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .animateItem()
+                                .animatedClickable {
                                     newPlaylistSongs = if (song.id in newPlaylistSongs) {
                                         newPlaylistSongs - song.id
                                     } else newPlaylistSongs + song.id
@@ -549,7 +553,7 @@ fun LibraryScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .animatedClickable {
                             pendingSelectionIds = ids
                             pickerForIds = null
                             createDialog = true
@@ -565,7 +569,7 @@ fun LibraryScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .animatedClickable {
                                 ids.forEach { viewModel.addToPlaylist(playlist.playlist.id, it) }
                                 pickerForIds = null
                                 clearSelection()
@@ -606,7 +610,7 @@ fun LibraryScreen(
                     "Cancelar",
                     color = ApplePalette.TextSecondary,
                     fontSize = 14.sp,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.animatedClickable {
                         createDialog = false
                         newName = ""
                     }.padding(12.dp),
@@ -618,7 +622,7 @@ fun LibraryScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clickable(enabled = newName.isNotBlank()) {
+                        .animatedClickable(enabled = newName.isNotBlank()) {
                             val name = newName.trim()
                             scope.launch {
                                 val id = viewModel.createPlaylist(name)
@@ -656,7 +660,7 @@ fun LibraryScreen(
                         color = Color.White,
                         fontSize = 15.sp,
                         modifier = Modifier
-                            .clickable {
+                            .animatedClickable {
                                 viewModel.movePlaylist(playlist.playlist.id, -1)
                                 playlistToDelete = null
                             }
@@ -668,7 +672,7 @@ fun LibraryScreen(
                         color = Color.White,
                         fontSize = 15.sp,
                         modifier = Modifier
-                            .clickable {
+                            .animatedClickable {
                                 viewModel.movePlaylist(playlist.playlist.id, 1)
                                 playlistToDelete = null
                             }
@@ -681,7 +685,7 @@ fun LibraryScreen(
                     color = Color(0xFFFF6B6B),
                     fontSize = 15.sp,
                     modifier = Modifier
-                        .clickable {
+                        .animatedClickable {
                             viewModel.deletePlaylist(playlist.playlist.id)
                             playlistToDelete = null
                         }
@@ -781,6 +785,7 @@ private fun SongsTab(
             items(count = songs.size, key = { songs[it].id }) { index ->
                 val song = songs[index]
                 SongGridCard(
+                    modifier = Modifier.animateItem(),
                     song = song,
                     accent = accent,
                     selected = song.id in selectedIds,
@@ -797,6 +802,7 @@ private fun SongsTab(
         LazyColumn(contentPadding = PaddingValues(top = 2.dp, bottom = 110.dp)) {
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
                 SongRow(
+                    modifier = Modifier.animateItem(),
                     song = song,
                     rowHeight = rowHeight,
                     accent = accent,
@@ -815,6 +821,7 @@ private fun SongsTab(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongRow(
+    modifier: Modifier = Modifier,
     song: Song,
     rowHeight: Dp,
     accent: Color,
@@ -831,12 +838,12 @@ private fun SongRow(
         hasLyrics = withContext(Dispatchers.IO) { MediaFileUtils.hasLocalLyrics(song.path) }
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .animatedCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .height(rowHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -876,6 +883,7 @@ private fun SongRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongGridCard(
+    modifier: Modifier = Modifier,
     song: Song,
     accent: Color,
     selected: Boolean,
@@ -884,10 +892,10 @@ private fun SongGridCard(
     onLongClick: () -> Unit,
 ) {
     Column(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .animatedCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(4.dp),
     ) {
         Box {
@@ -1002,7 +1010,7 @@ private fun PlaylistsTab(
                     .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(Color(0xFF1B1B1E))
-                    .clickable(onClick = onCreate)
+                    .animatedClickable(onClick = onCreate)
                     .padding(horizontal = 16.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -1013,7 +1021,7 @@ private fun PlaylistsTab(
             }
         }
         items(playlists, key = { it.playlist.id }) { playlist ->
-            PlaylistRow(playlist, onOpen, onLongPress)
+            PlaylistRow(playlist, onOpen, onLongPress, modifier = Modifier.animateItem())
         }
     }
 }
@@ -1024,14 +1032,15 @@ private fun PlaylistRow(
     playlist: PlaylistWithCover,
     onOpen: (PlaylistWithCover) -> Unit,
     onLongPress: (PlaylistWithCover) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Color(0xFF1B1B1E))
-            .combinedClickable(onClick = { onOpen(playlist) }, onLongClick = { onLongPress(playlist) })
+            .animatedCombinedClickable(onClick = { onOpen(playlist) }, onLongClick = { onLongPress(playlist) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1075,9 +1084,10 @@ private fun ArtistsTab(songs: List<Song>, onPlay: (List<Song>, Int) -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .animateItem()
                     .padding(horizontal = 12.dp, vertical = 1.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onPlay(artistSongs, 0) }
+                    .animatedClickable { onPlay(artistSongs, 0) }
                     .height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1108,9 +1118,10 @@ private fun AlbumsTab(songs: List<Song>, onPlay: (List<Song>, Int) -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .animateItem()
                     .padding(horizontal = 12.dp, vertical = 1.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onPlay(albumSongs, 0) }
+                    .animatedClickable { onPlay(albumSongs, 0) }
                     .height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1147,23 +1158,16 @@ private fun FoldersTab(songs: List<Song>, onPlay: (List<Song>, Int) -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .animateItem()
                     .padding(horizontal = 12.dp, vertical = 1.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { onPlay(folderSongs, 0) }
+                    .animatedClickable { onPlay(folderSongs, 0) }
                     .height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SongArtwork(folderSongs.first(), Modifier.size(56.dp), RoundedCornerShape(12.dp))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        folder,
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                     Text("${folderSongs.size} archivos", color = ApplePalette.TextSecondary, fontSize = 11.5.sp)
                 }
             }
@@ -1185,15 +1189,17 @@ private fun EmptyTab(
     onAction: (() -> Unit)? = null,
 ) {
     Box(Modifier.fillMaxSize().padding(38.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = Color(0xFF5A5A61), modifier = Modifier.size(54.dp))
-            Spacer(Modifier.height(14.dp))
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Spacer(Modifier.height(6.dp))
-            Text(subtitle, color = ApplePalette.TextSecondary, fontSize = 12.sp)
-            if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(18.dp))
-                GlassPillButton(actionLabel, onClick = onAction, filled = true)
+        LarkAppear {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, tint = Color(0xFF5A5A61), modifier = Modifier.size(54.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(subtitle, color = ApplePalette.TextSecondary, fontSize = 12.sp)
+                if (actionLabel != null && onAction != null) {
+                    Spacer(Modifier.height(18.dp))
+                    GlassPillButton(actionLabel, onClick = onAction, filled = true)
+                }
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,8 @@ import kotlin.math.sqrt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.larkplayer.core.designsystem.component.BackgroundVariants
 import com.larkplayer.core.designsystem.component.CircleIconButton
+import com.larkplayer.core.designsystem.component.pressScale
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 import com.larkplayer.core.model.ThemeConfig
 import com.larkplayer.feature.player.ui.MiniPlayerPreview
@@ -245,7 +248,7 @@ fun ThemeScreen(
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF1B1B1E))
                 .border(1.dp, Color(0xFF2D2D31), RoundedCornerShape(16.dp))
-                .clickable { customDialog = true },
+                .animatedClickable { customDialog = true },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -278,7 +281,7 @@ fun ThemeScreen(
                 .height(56.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(accent)
-                .clickable { imagePicker.launch("image/*") },
+                .animatedClickable { imagePicker.launch("image/*") },
             contentAlignment = Alignment.Center,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,7 +303,7 @@ fun ThemeScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clickable { viewModel.clearAppBackgroundImage(context) },
+                    .animatedClickable { viewModel.clearAppBackgroundImage(context) },
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -323,7 +326,7 @@ fun ThemeScreen(
                                 color = if (index == bgVariant) Color.White else Color.White.copy(alpha = 0.16f),
                                 shape = CircleShape,
                             )
-                            .clickable { viewModel.setBackgroundVariant(index) },
+                            .animatedClickable { viewModel.setBackgroundVariant(index) },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (index == bgVariant) {
@@ -533,10 +536,20 @@ private fun ColorWheelDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onApply(color) }) { Text("Aplicar") }
+            val applyInteraction = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = { onApply(color) },
+                interactionSource = applyInteraction,
+                modifier = Modifier.pressScale(applyInteraction),
+            ) { Text("Aplicar") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            val dismissInteraction = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = onDismiss,
+                interactionSource = dismissInteraction,
+                modifier = Modifier.pressScale(dismissInteraction),
+            ) { Text("Cancelar") }
         },
     )
 }
@@ -553,7 +566,7 @@ private fun SizeOption(
             .padding(start = 4.dp)
             .clip(RoundedCornerShape(50))
             .background(if (selected) accent else Color.Transparent)
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = if (selected) 12.dp else 9.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -587,7 +600,7 @@ private fun AccentCircle(
                 color = if (selected) Color.White else Color.Transparent,
                 shape = CircleShape,
             )
-            .clickable(onClick = onClick),
+            .animatedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {

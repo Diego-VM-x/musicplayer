@@ -15,6 +15,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.larkplayer.core.update.UpdateManager
+import com.larkplayer.feature.equalizer.EqualizerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +33,13 @@ import javax.inject.Inject
 @HiltAndroidApp
 class LarkApp : Application() {
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    /**
+     * Instantiated at startup on purpose: the equalizer lives in the audio
+     * sink, so restoring the saved curve here makes it global for every song
+     * without the user opening the equalizer screen first.
+     */
+    @Inject lateinit var equalizerManager: EqualizerManager
 
     /**
      * Album art is cached on disk and in memory. The singleton is created lazily
@@ -67,6 +75,8 @@ class LarkApp : Application() {
         // Nothing here touches disk, network or the worker database. The first
         // Compose frame is the only thing that runs on the main thread.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // Apply the saved equalizer curve before the first track starts.
+            runCatching { equalizerManager.restore() }
             // WorkManager's manifest initializer was removed: start it after the
             // UI is already visible so its DB/openHelper work is not on the
             // cold-start path.

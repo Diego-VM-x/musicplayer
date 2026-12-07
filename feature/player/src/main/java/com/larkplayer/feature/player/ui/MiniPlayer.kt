@@ -51,6 +51,7 @@ import java.util.Locale
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 
 /**
@@ -77,7 +78,7 @@ fun MiniPlayer(
             .height(72.dp)
             .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .background(background)
-            .clickable(onClick = onOpen)
+            .animatedClickable(pressedScale = 0.985f, onClick = onOpen)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -117,7 +118,7 @@ fun MiniPlayer(
             Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .clickable { viewModel.setPlaybackMode(nextMiniMode(mode)) },
+                .animatedClickable { viewModel.setPlaybackMode(nextMiniMode(mode)) },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -143,7 +144,7 @@ fun MiniPlayer(
                 .scale(playBtnScale)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.14f))
-                .clickable(onClick = viewModel::togglePlayPause),
+                .animatedClickable(onClick = viewModel::togglePlayPause),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

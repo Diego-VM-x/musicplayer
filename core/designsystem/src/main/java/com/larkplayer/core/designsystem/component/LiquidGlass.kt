@@ -3,7 +3,20 @@ package com.larkplayer.core.designsystem.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,14 +107,16 @@ fun GlassIconButton(
     flat: Boolean = false,
 ) {
     val isFlat = LocalFlatSurface.current
-    val base = modifier.size(size)
+    val interaction = remember { MutableInteractionSource() }
+    val base = modifier.size(size).pressScale(interaction)
     Box(
         modifier = when {
-            flat -> base.clip(CircleShape).clickable(onClick = onClick)
+            flat -> base.clip(CircleShape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             isFlat -> base
                 .clip(CircleShape)
                 .background(Color(0xFF1D1E23))
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             else -> base
                 .shadow(8.dp, CircleShape, clip = false)
                 .clip(CircleShape)
@@ -114,7 +129,7 @@ fun GlassIconButton(
                     )
                 )
                 .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), CircleShape)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -168,7 +183,12 @@ fun GlassClusterIcon(
                 .background(Color.White.copy(alpha = 0.10f))
         )
     }
-    IconButton(onClick = onClick, modifier = modifier.size(38.dp)) {
+    val interaction = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(38.dp).pressScale(interaction),
+        interactionSource = interaction,
+    ) {
         Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(21.dp))
     }
 }
@@ -207,7 +227,7 @@ fun GlassPillButton(
                     RoundedCornerShape(50),
                 )
             )
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -322,7 +342,7 @@ fun GlassMenuItem(
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -353,6 +373,16 @@ fun LarkDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val isFlat = LocalFlatSurface.current
+        var visible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { visible = true }
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(170)) + scaleIn(
+                initialScale = 0.92f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+            ),
+            exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.96f, animationSpec = tween(130)),
+        ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -373,6 +403,7 @@ fun LarkDialog(
                 .padding(24.dp),
             content = content,
         )
+        }
     }
 }
 
@@ -392,7 +423,7 @@ fun SoftCheck(
                 if (selected) Modifier.background(accent)
                 else Modifier.border(1.6.dp, Color(0xFF6E6E76), CircleShape)
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.animatedClickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) {
@@ -443,7 +474,7 @@ fun GlassSelectionBar(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = action.onClick)
+                        .animatedClickable(onClick = action.onClick)
                         .padding(vertical = 4.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

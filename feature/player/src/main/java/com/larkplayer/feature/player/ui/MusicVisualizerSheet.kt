@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.larkplayer.core.designsystem.component.LarkSheet
 import com.larkplayer.feature.player.AudioBands
 import com.larkplayer.feature.player.AudioSpectrumSource
+import com.larkplayer.core.designsystem.component.animatedClickable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -381,7 +382,7 @@ private fun VisualizerStyleCard(
                 if (selected) Color.Transparent else Color.White.copy(alpha = 0.12f),
                 RoundedCornerShape(18.dp),
             )
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,

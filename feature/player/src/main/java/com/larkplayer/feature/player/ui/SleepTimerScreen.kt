@@ -33,6 +33,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.larkplayer.core.designsystem.component.CircleIconButton
 import com.larkplayer.core.designsystem.component.LarkCard
+import com.larkplayer.core.designsystem.component.animatedClickable
 import com.larkplayer.core.designsystem.theme.ApplePalette
 
 /** Temporizador para dormir, con el estilo de tarjetas de Lark. */
@@ -119,7 +120,7 @@ fun SleepTimerScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .background(ApplePalette.Card)
-                .clickable { viewModel.cancelSleepTimer() }
+                .animatedClickable { viewModel.cancelSleepTimer() }
                 .padding(vertical = 14.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +152,7 @@ private fun TimerChip(
         modifier
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = 0.16f))
-            .clickable(onClick = onClick)
+            .animatedClickable(onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
